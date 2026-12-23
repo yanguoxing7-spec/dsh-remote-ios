@@ -13,9 +13,11 @@ permissions:
   contents: write
 
 jobs:
+  # Primary path: real macOS + Xcode cross-compile to iphoneos arm64.
   build-unsigned-ipa:
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 60
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
 
@@ -97,3 +99,25 @@ jobs:
               --notes "$NOTES" \
               --prerelease
           fi
+  # Fallback availability path: when macOS runners are not assigned to this
+  # account (observed as 15-minute queue cancellations), still publish a
+  # source-only package so the iOS shell is downloadable and can be re-signed
+  # in a macOS environment. This is not a binary IPA.
+  fallback-source-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create source bundle
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          git archive --format=zip --output=dist/dsh-remote-ios-source.zip HEAD
+          shasum -a 256 dist/dsh-remote-ios-source.zip | tee dist/dsh-remote-ios-source.zip.sha256
+          ls -lh dist
+      - name: Upload source bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: DshRemote-source-${{ github.run_number }}
+          path: dist/dsh-remote-ios-source.zip
+          retention-days: 30
