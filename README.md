@@ -29,6 +29,21 @@ iPhone App（原生 WKWebView + Keychain 保存入口密码）
 
 已实测：无密码公网请求返回 401；使用入口用户名/密码认证后，`dshweb.38-55-152-112.sslip.io` 返回 `DeepSeek Harness` 的 200 HTML 页面（9 个 script、含 DSH boot 数据）。`入口密码.txt` 里旧的 `dsh.38-55-152-112.sslip.io` 记录当前返回 502，App 默认使用可用的 `dshweb` 入口。
 
+## 已产出的 IPA（可安装）
+
+2026-12-24 02:26 由 GitHub Actions 的 `macos-26` + Xcode 26.6 实际 `xcodebuild` 编译成功（run `51406323098`，全部 9 个步骤 `success`，含 IPA 结构检查与 SHA-256 校验）：
+
+```text
+文件：DshRemote-unsigned.ipa
+大小：284105 字节
+SHA256：1a974784e7cc3b1130033d0b9f44393e58422a07b37d9ddd6322f1193c8235fd
+固定下载：https://github.com/yanguoxing7-spec/dsh-remote-ios/releases/download/dsh-ios-latest/DshRemote-unsigned.ipa
+```
+
+本地产物副本也放在工作区 [`dsh-remote-ipa/`](../dsh-remote-ipa/)（含 `使用说明.txt` 与 `.sha256`）。
+
+已验证内容：`Payload/DshRemote.app` 结构正确；主二进制 Mach-O `arm64`（CPU type 16777228），约 1.2 MB；`Info.plist` 为编译后的 `bplist00`；二进制内含默认入口 `dshweb.38-55-152-112.sslip.io`。IPA 未签名，用你自己的 Apple ID 重签后安装。
+
 > 这个入口能让持有密码的人操作云电脑上的 DSH（DSH 有文件/终端等工具），请把密码当作电脑管理员密码保管。建议尽快为入口更换强密码，并只通过 HTTPS 使用。
 
 ## IPA 从哪来
@@ -68,6 +83,7 @@ https://github.com/yanguoxing7-spec/dsh-remote-ios/releases/download/dsh-ios-lat
 - **不是字节级等同桌面壳**：iPhone 屏幕、iOS Safari/WebKit 的交互和桌面 Electron Chromium 不同；页面内容与后端是原装，不能保证桌面 Electron 的每个桌面专属行为（例如 Windows 本地弹窗、系统托盘）都在 iOS 出现。
 - **同步更新**：网页更新由云电脑 DSH 更新自动生效；iOS 壳只在入口逻辑、权限或 WKWebView 兼容层需要变化时才要重新构建。App 不需要为每个桌面 UI 功能单独移植。
 - **安全**：入口密码只保存在 Keychain（APK 风格的硬编码不存在于此 IPA），仓库不包含云电脑密码、DSH token、Cookie、API key 或私钥。请勿把这些值提交到 GitHub。
+- **可复现构建的已知边界**：2026-12-23 夜间该账号的 macOS runner 曾多次排队 15 分钟后被取消（Ubuntu 正常），属临时容量问题；现在 `macos-26` 可正常分配。若再次长期排队，可按 `.github/workflows/build-ipa.yml` 的 fallback 只产出源码包，或用你自己的 Mac 运行同一条 `xcodebuild` 命令。
 
 ## 仓库结构
 
