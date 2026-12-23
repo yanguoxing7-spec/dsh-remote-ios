@@ -4,6 +4,8 @@
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>zh_CN</string>
+	<key>CFBundleDisplayName</key>
+	<string>DSH</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -23,20 +25,12 @@
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
-		<true/>
-		<key>NSAllowsArbitraryLoadsInWebContent</key>
-		<true/>
+		<false/>
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
-	<key>NSCameraUsageDescription</key>
-	<string>用于扫描电脑上的配对二维码，自动完成配对连接。</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>用于连接同一局域网内的 DSH 主机，远程查看屏幕并操控电脑。</string>
-	<key>NSMicrophoneUsageDescription</key>
-	<string>用于语音输入，把你说的话转成指令发送给电脑。</string>
-	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>用于把你说的中文语音转成文字指令。</string>
+	<string>用于通过局域网或 Tailscale 连接你自己的 DSH 云电脑入口，打开原版网页界面并远程查看、操控电脑。</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

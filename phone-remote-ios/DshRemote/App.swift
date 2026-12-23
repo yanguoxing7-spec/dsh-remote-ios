@@ -105,10 +105,10 @@ final class WebGatewayModel: NSObject, ObservableObject {
         return "Basic " + Data(pair.utf8).base64EncodedString()
     }
 
-    /// 由 UIViewRepresentable 在 SwiftUI 主线程调用一次。
-    func attachWebView() -> WKWebView {
+    /// 由 UIViewRepresentable 在 SwiftUI 主线程调用一次；`configuration` 是让首页
+    /// HTTP Basic 头与 App 内导航共享同一份 Cookie / 本地存储的 WebKit 配置。
+    func attachWebView(configuration: WKWebViewConfiguration) -> WKWebView {
         if let webView { return webView }
-        let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.allowsInlineMediaPlayback = true
@@ -267,7 +267,8 @@ struct DshWebContainer: UIViewRepresentable {
     @ObservedObject var model: WebGatewayModel
 
     func makeUIView(context: Context) -> WKWebView {
-        model.attachWebView()
+        let configuration = WKWebViewConfiguration()
+        return model.attachWebView(configuration: configuration)
     }
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
