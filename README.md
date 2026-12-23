@@ -1,106 +1,101 @@
-# DSH Remote · iPhone 原生遥控端
+# DSH Remote · iPhone 原版 Web 壳
 
-把 Windows 上正在运行的 **DeepSeek Harness（DSH）** 接到 iPhone：
+这个 iOS App 不再重画聊天、历史、设置或插件界面。它是一个原生 **WKWebView 壳**，打开后直接加载云电脑上的原版 DeepSeek Harness Web：
 
-- **聊天使用原版 DSH 会话**：手机发出的每条消息进入电脑上的手机专用 agent，沿用默认预设、模型、全部工具、MCP、技能与已安装插件；执行仍在电脑上。
-- **看电脑屏幕**：MJPEG 直播，失败时可切轮询模式。
-- **直接控制鼠标键盘**：不是只让 AI 代点。iPhone 的触摸手势直接转成 Windows 鼠标移动、左右键、双击、拖拽、滚轮和 Unicode 文本/快捷键输入。
-- **人工与 AI 共用同一台电脑**：屏幕页适合自己直接点；聊天页适合让 DSH 用它的全部工具完成多步任务。授权请求会推送到手机。
+```text
+iPhone App（原生 WKWebView + Keychain 保存入口密码）
+        │ HTTPS + Basic Auth
+        ▼
+公网网关（Caddy，密码保护）
+        │ 反向隧道
+        ▼
+云电脑上的 DSH Web（原版网页 UI + 同一份 DSH_HOME 历史/预设/插件/MCP）
+```
 
-## 必须说清楚的边界
+因此页面、历史记录、模型列表、插件、MCP 连接器、预设、设置页都是 DSH 自己渲染和更新的。电脑端 DSH Web 升级后，手机下次打开/刷新加载的就是新网页，不需要在 Swift 里追着重写功能。
 
-这是**原生 iOS 遥控客户端 + 桌面 DSH 桥接插件**，不是把 Electron/Node/PowerShell 插件重新编译成手机本地代码。
+## 当前可用入口
 
-DSH 桌面端依赖 Windows 的进程、文件系统、CUA、本地 MCP、定时任务和 PowerShell 等能力；这些无法塞进 iOS App Sandbox 原样运行。因此电脑必须开机、解锁并运行 DSH 与 `phone-remote` 插件。手机端提供原版能力的完整远程入口，插件本身仍留在电脑上，不会因换手机而丢失。
+本机已有部署（`D:\DSHWeb`、`D:\DSHTunnel`）：
 
-## 功能与手势
-
-| 场景 | 操作 |
+| 项 | 值 |
 | --- | --- |
-| 让 DSH 做事 | 聊天页发送文字/语音/图片/视频；任务、工具和插件在电脑端执行 |
-| 看屏幕 | 底部「屏幕遥控」标签，默认直播；可切轮询 |
-| 左键 | 在屏幕上轻点 |
-| 双击 | 双击 |
-| 右键 | 在画面上长按约半秒 |
-| 拖拽 | 单指按住并移动 |
-| 滚轮 | 双指上下滑动 |
-| 输入文字 | 屏幕下方文字框输入后点发送，文字进入电脑当前焦点窗口 |
-| 快捷键 | Esc、Tab、退格、回车、方向键、Ctrl+C/V/Z、Alt+Tab、Win |
-| 文件 | 文件页列出电脑 `phone-remote-uploads` 中由手机上传的图片/视频 |
+| 云电脑 Web 入口（App 已预填） | `https://dshweb.38-55-152-112.sslip.io/` |
+| 入口用户名 | `yan` |
+| 入口密码 | 见云电脑上的 `D:\DSHTunnel\入口密码.txt`，不写入公开仓库 |
+| 电脑本地 DSH Web | `127.0.0.1:3081`（由 DSHWeb 计划任务监督） |
+| 反向隧道 | 公网服务器 `:20892 →` 云电脑 `127.0.0.1:3081` |
+| 公网网关 | Caddy Basic Auth，成功后下发网关记住 Cookie 与 DSH 签名会话 Cookie |
 
-## 安装到 iPhone
+已实测：无密码公网请求返回 401；使用入口用户名/密码认证后，`dshweb.38-55-152-112.sslip.io` 返回 `DeepSeek Harness` 的 200 HTML 页面（9 个 script、含 DSH boot 数据）。`入口密码.txt` 里旧的 `dsh.38-55-152-112.sslip.io` 记录当前返回 502，App 默认使用可用的 `dshweb` 入口。
 
-GitHub Actions 在 macOS runner 上用 Xcode 编译真机 `arm64` **未签名 IPA**：
+> 这个入口能让持有密码的人操作云电脑上的 DSH（DSH 有文件/终端等工具），请把密码当作电脑管理员密码保管。建议尽快为入口更换强密码，并只通过 HTTPS 使用。
 
-1. 打开本仓库的 Actions，下载最新成功运行的 `DshRemote-unsigned-*.ipa`，或从 Releases 的 `dsh-ios-latest` 下载 `DshRemote-unsigned.ipa`。
-2. 未签名 IPA 不能直接点安装。用 AltStore / SideStore / Feather / 爱思助手等工具，以你自己的 Apple ID 重签后安装到 iPhone（免费账号签名的 App 通常 7 天需续签）。
-3. 在本机重新构建：运行 `gh workflow run build-ipa.yml` 或推送 `main`。
+## IPA 从哪来
 
-Bundle ID 目前是 `com.example.dshremote`；用自己的签名工具重签时可改为唯一 ID。App 最低 iOS 16。
+`.github/workflows/build-ipa.yml` 在 GitHub Actions 的 macOS runner 上执行真实 `xcodebuild -sdk iphoneos`，不签名，然后：
 
-## 启动桌面桥接
-
-插件源码在 [`phone-remote/`](phone-remote/)，它作为 DSH profile 的本地 bundle 运行。将这一版文件更新到 DSH 已链接的插件目录，然后在 DSH 插件管理里重新加载/重启 DSH：
+1. 把 `DshRemote.app` 打成 `DshRemote-unsigned.ipa`；
+2. 校验二进制架构、Info.plist 和 IPA 目录结构；
+3. 作为 Actions artifact 上传；
+4. 发布到 GitHub Release `dsh-ios-latest`，固定下载地址：
 
 ```text
-phone-remote/
-  index.js              # HTTP + SSE + MJPEG + /input 路由
-  input.js              # 输入白名单与持久 PowerShell helper 管理
-  input-helper.ps1      # Win32 鼠标/键盘执行器（仅 Windows）
-  package.json
-  cordis.patch.yml
-  page.html, manifest.json, icon.svg, locale/
+https://github.com/yanguoxing7-spec/dsh-remote-ios/releases/download/dsh-ios-latest/DshRemote-unsigned.ipa
 ```
 
-插件首次加载后会监听 `0.0.0.0:8787`。在**电脑浏览器**打开 `http://127.0.0.1:8787/pair` 查看二维码和 6 位配对码。
+未签名 IPA 不能直接安装。用 AltStore / SideStore / Feather / 爱思助手等以你自己的 Apple ID 重签后安装；免费签名通常 7 天续签。Bundle ID 为 `com.example.dshremote`，最低 iOS 16。
 
-> 电脑上的 DSH 日志会输出一次性配对码，`/pair` 页面本身含配对令牌。只应在可信局域网或自己的 Tailscale 网络内使用；不要把 8787 端口直接映射到公网。跨网络建议两端登录同一 Tailscale，用电脑的 `100.x.x.x` 地址连接，链路由 Tailscale 加密。
+构建日志也在 Actions 的 `xcodebuild-log-*` artifact 中。仓库的 Node 单测只用于原桌面桥接插件输入校验，不是 App 功能依赖。
 
-iPhone 与电脑同一 Wi-Fi（或同一 Tailscale）后，在 App 里扫二维码，或手输：
+## App 里怎么用
+
+1. 第一次打开进入「DSH · 原版 Web」连接页；入口地址已预填，用户名已预填 `yan`。
+2. 从云电脑的 `D:\DSHTunnel\入口密码.txt` 取出 `Password`，填入「入口访问密码」，点「连接并打开 DSH」。
+3. 原生 WKWebView 会带 Basic Auth 访问公网 Caddy；Caddy 完成认证后下发 `dshweb_remember` 与 DSH 的 `dsh-auth-*` 会话 Cookie。
+4. App 用 WebKit 默认持久数据存储保存 Cookie/本地存储，并由 iOS Keychain 保存入口地址、用户名、密码；下次直接进入原版网页。
+5. 顶部原生条提供后退、前进、刷新、连接设置；其余页面区域全部是 DSH 原版网页。
+
+### 更换入口
+
+右上角齿轮 → 修改 URL / 用户名 / 密码 → 保存并重新连接。断开并清除只清 App 本机保存的入口与密码，不删除云电脑上的 DSH 会话；如需彻底退出共享登录态，还应清除 Safari/网站数据或在 DSH 中撤销设备会话。
+
+## 原版能力与平台边界
+
+- **显示与操作**：WKWebView 直接执行原版 DSH Web 前端，页面、历史列表、模型、工具、插件管理、MCP、预设均由云电脑的 DSH 提供。WebSocket、Cookie、下载、上传、剪贴板由 WebKit 按系统能力处理。
+- **不是离线原生客户端**：iPhone 不运行 Electron/Node/PowerShell 插件；它显示并控制云电脑上那套真实 DSH。云电脑关机、断网、DSH Web 或隧道停了，App 会显示重试/检查入口。
+- **Web 与桌面共用数据**：云电脑部署使用同一个 `DSH_HOME` 会话库，所以历史是同一份；桌面端专属预设已在 Web profile 里做了同名兼容别名，共享会话可继续。
+- **不是字节级等同桌面壳**：iPhone 屏幕、iOS Safari/WebKit 的交互和桌面 Electron Chromium 不同；页面内容与后端是原装，不能保证桌面 Electron 的每个桌面专属行为（例如 Windows 本地弹窗、系统托盘）都在 iOS 出现。
+- **同步更新**：网页更新由云电脑 DSH 更新自动生效；iOS 壳只在入口逻辑、权限或 WKWebView 兼容层需要变化时才要重新构建。App 不需要为每个桌面 UI 功能单独移植。
+- **安全**：入口密码只保存在 Keychain（APK 风格的硬编码不存在于此 IPA），仓库不包含云电脑密码、DSH token、Cookie、API key 或私钥。请勿把这些值提交到 GitHub。
+
+## 仓库结构
 
 ```text
-电脑地址：10.0.60.2（当前局域网）  或  100.78.149.31（当前 Tailscale）
-端口：8787
-凭证：配对页显示的 6 位配对码
+.github/workflows/build-ipa.yml     # macos-26 xcodebuild → 未签名 IPA → Release
+phone-remote-ios/
+  DshRemote.xcodeproj/              # Xcode 工程
+  DshRemote/App.swift               # ★ v2：WKWebView 壳、Keychain、Basic Auth、设置页
+  DshRemote/ContentView.swift       # v1 原生遥控参考界面（当前未挂到入口）
+  DshRemote/Models.swift, Network.swift, Speech.swift, ViewModel.swift
+phone-remote/                       # v1 可选桌面桥接插件（原版 Web 壳不依赖它）
 ```
 
-内网地址可能随网络变化，以电脑 `ipconfig` / Tailscale 实际地址为准。配对成功后存入 iOS Keychain，下次自动连接。
+`phone-remote-ios` 里的旧原生遥控代码仍在工程编译集合中，但 `@main` 只启动新的 `WebGatewayRoot`。如果后续要删除旧界面，可只保留 `App.swift` 并同步从 Xcode 工程移除未使用的 Swift 文件。
 
-## 插件配置
+## 本地构建/发布
 
-`phone-remote` 在 DSH cordis 配置行的 `config` 中支持：
+推送到 `main` 或手动运行 workflow：
 
-| 键 | 默认 | 说明 |
-| --- | --- | --- |
-| `host` / `port` | `0.0.0.0` / `8787` | 桥接监听地址与端口 |
-| `secret` | 自动生成 UUID | 强访问令牌；建议在配置里固定，二维码和 API 都会带它 |
-| `consent` | `ask` | 电脑上的授权请求推到手机；`allow` 仅对纯 approval 自动同意 |
-| `preset` / `workspace` | 默认预设 / 当前工作区 | 手机 agent 使用的 DSH 预设与工作目录 |
-| `screenFps` | `3` | 直播帧率 1–15 |
-| `screenCapture` | `true` | 是否允许抓屏 |
-| `inputControl` | `true` | 是否允许原生端直接鼠标键盘注入；关闭后 `/input` 返回 403 |
-| `answerTimeoutMs` | `120000` | 手机不在线时授权回退电脑端等待时间 |
-
-手机专用 agent 的生命周期跟随插件；重启 DSH 后创建新会话。需要操作特定会话/文件时直接在聊天里说明路径或要求使用已有项目即可，DSH 的全部本地工具仍在电脑上。
-
-## 原生输入协议
-
-`POST /input` 需要同一个 `token`/`code` 或 `Authorization: Bearer`，支持：
-
-```json
-{"type":"move","x":0.5,"y":0.25}
-{"type":"button","button":"left","action":"click"}
-{"type":"wheel","deltaY":-2}
-{"type":"key","key":"c","modifiers":["ctrl"]}
-{"type":"text","text":"任意 Unicode 文本"}
+```bash
+gh workflow run build-ipa.yml --repo yanguoxing7-spec/dsh-remote-ios
 ```
 
-`x`,`y` 是电脑画面内归一化坐标；桌面端按虚拟桌面真实尺寸还原为绝对坐标，处理了 DPI。`action` 可为 `down/up/click/double`，鼠标键 `left/right/middle`。`deltaY` 以滚轮格为单位，正上负下。输入事件经白名单校验后交给常驻 PowerShell helper，逐个确认；不经过 shell 字符串拼接，不执行任意代码。
+成功后:
 
-## 实测状态与已知限制
+```bash
+curl -L -o DshRemote-unsigned.ipa \
+  https://github.com/yanguoxing7-spec/dsh-remote-ios/releases/download/dsh-ios-latest/DshRemote-unsigned.ipa
+```
 
-- Windows 本机已验证：插件 HTTP 健康检查、屏幕抓取、SSE 聊天/授权协议；`input.js` 校验测试全部通过；Win32 helper 已成功编译并回传真实指针移动确认。
-- iOS Swift 工程以 GitHub Actions 的 `xcodebuild` 实际结果为准；构建日志和 IPA 会作为 workflow artifact 上传。
-- iPhone 锁屏、切到后台或电脑锁屏/UAC 安全桌面时，系统会暂停直播或禁止普通桌面输入注入；回到 App 并解锁电脑即可。
-- 未签名包必须用户自行重签；仓库不包含任何 Apple 开发者证书、私钥或用户 DSH 密钥/会话数据。
-- 直接触摸控制是独立的桌面输入通道；当 DSH agent 同时在操作鼠标时两者会竞争指针，建议人工接管屏幕时先让聊天任务停下。
+桌面 Web 部署的本地脚本在云电脑 `D:\DSHWeb\start.ps1`、`tunnel.ps1`、`tasks.ps1`；计划任务 `DSHWeb` / `DSHWebTunnel` 已在运行。对外入口只应暴露经过认证的 HTTPS 网关，不要直接把 3081 或桌面 21080 映射到公网。
