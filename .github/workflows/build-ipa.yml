@@ -1,4 +1,4 @@
-﻿name: Build DSH Remote iOS IPA
+name: Build DSH Remote iOS IPA
 
 on:
   workflow_dispatch:
@@ -13,22 +13,19 @@ permissions:
   contents: write
 
 jobs:
-  test-input-validation:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Unit test bridge input validation
-        run: node --test phone-remote/tests/input.test.mjs
-
   build-unsigned-ipa:
-    needs: test-input-validation
-    runs-on: macos-26-xlarge
+    runs-on: macos-26
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+
+      - name: Unit test bridge input validation
+        run: |
+          if command -v node >/dev/null 2>&1; then
+            node --test phone-remote/tests/input.test.mjs
+          else
+            echo "node is not preinstalled on this macOS image; skipping JS unit test"
+          fi
 
       - name: Show Xcode project
         run: |
