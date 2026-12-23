@@ -1,0 +1,425 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="手机遥控">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.json">
+  <title>DSH 手机遥控</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --line: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --danger: #f87171;
+      --ok: #34d399;
+      --user: #2563eb;
+      --assistant: #1e293b;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+    }
+    header {
+      display: flex; align-items: center; gap: 10px;
+      padding: 12px 14px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+      flex: 0 0 auto;
+    }
+    header .dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: #64748b; flex: 0 0 auto;
+      transition: background .2s;
+    }
+    header .dot.on { background: var(--ok); }
+    header .dot.working { background: #fbbf24; }
+    header .title { font-weight: 600; }
+    header .sub { color: var(--muted); font-size: 12px; margin-left: auto; }
+    #log {
+      flex: 1 1 auto; overflow-y: auto;
+      padding: 12px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .row { display: flex; }
+    .row.user { justify-content: flex-end; }
+    .bubble {
+      max-width: 82%;
+      padding: 9px 12px;
+      border-radius: 14px;
+      line-height: 1.45;
+      word-break: break-word;
+      white-space: pre-wrap;
+      font-size: 15px;
+    }
+    .row.user .bubble { background: var(--user); border-bottom-right-radius: 4px; }
+    .row.assistant .bubble { background: var(--assistant); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+    .meta {
+      color: var(--muted); font-size: 12px; text-align: center;
+      margin: 4px 0;
+    }
+    .tool {
+      display: flex; align-items: center; gap: 6px;
+      color: var(--muted); font-size: 12px; padding: 2px 4px;
+    }
+    .tool .spin {
+      width: 11px; height: 11px; border-radius: 50%;
+      border: 2px solid var(--line); border-top-color: var(--accent);
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .ask {
+      background: #172033; border: 1px solid var(--accent);
+      border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .ask .q { font-weight: 600; }
+    .ask .d { color: var(--muted); font-size: 13px; white-space: pre-wrap; }
+    .ask .opts { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ask button {
+      background: var(--panel); color: var(--text);
+      border: 1px solid var(--line); border-radius: 999px;
+      padding: 7px 14px; font-size: 14px;
+    }
+    .ask button.pick { background: var(--accent); color: #0f172a; border-color: transparent; }
+    .ask button.confirm { background: var(--ok); color: #052e1b; border-color: transparent; }
+    #composer {
+      flex: 0 0 auto; display: flex; align-items: flex-end; gap: 8px;
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      background: var(--panel); border-top: 1px solid var(--line);
+    }
+    #input {
+      flex: 1 1 auto; resize: none;
+      background: var(--bg); color: var(--text);
+      border: 1px solid var(--line); border-radius: 12px;
+      padding: 10px 12px; font-size: 16px; font-family: inherit;
+      max-height: 120px; line-height: 1.4;
+    }
+    #input:focus { outline: none; border-color: var(--accent); }
+    .btn {
+      border: none; border-radius: 12px; padding: 12px 14px;
+      font-size: 15px; cursor: pointer; flex: 0 0 auto;
+    }
+    #send { background: var(--accent); color: #0f172a; font-weight: 600; }
+    #mic { background: var(--panel); border: 1px solid var(--line); color: var(--text); }
+    #mic.rec { background: var(--danger); color: #fff; border-color: transparent; }
+    #mic:disabled { opacity: .4; }
+    #screenWrap { flex: 0 0 auto; display: none; background: #020617; border-bottom: 1px solid var(--line); }
+    #screenWrap.show { display: block; }
+    .screen-bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
+    .screen-bar .lbl { color: var(--muted); font-size: 12px; }
+    .screen-bar .btn { padding: 6px 12px; font-size: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+    .screen-bar .btn.active { background: var(--accent); color: #0f172a; border-color: transparent; }
+    .screen-bar .st { color: var(--muted); font-size: 11px; margin-left: auto; }
+    #screenImg { display: block; width: 100%; background: #020617; }
+    #screenBtn.active { background: var(--accent); color: #0f172a; }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="dot" id="dot"></span>
+    <span class="title">DSH 手机遥控</span>
+    <button class="btn" id="screenBtn" title="看屏幕">📺</button>
+    <span class="sub" id="status">连接中…</span>
+  </header>
+
+  <div id="screenWrap">
+    <div class="screen-bar">
+      <span class="lbl">屏幕</span>
+      <button class="btn" id="screenRefresh">刷新</button>
+      <button class="btn active" id="screenLive">直播</button>
+      <button class="btn" id="screenPoll">轮询</button>
+      <span class="st" id="screenStatus"></span>
+    </div>
+    <img id="screenImg" alt="电脑屏幕">
+  </div>
+
+  <div id="log"></div>
+
+  <div id="composer">
+    <button class="btn" id="mic" title="长按说话">🎤</button>
+    <textarea id="input" rows="1" placeholder="告诉它做什么，例如：打开记事本输入你好"></textarea>
+    <button class="btn" id="send">发送</button>
+  </div>
+
+  <script>
+    const log = document.getElementById('log')
+    const input = document.getElementById('input')
+    const sendBtn = document.getElementById('send')
+    const micBtn = document.getElementById('mic')
+    const dot = document.getElementById('dot')
+    const statusEl = document.getElementById('status')
+
+    const token = new URLSearchParams(location.search).get('token')
+    // P2-4：用 URLSearchParams 拼查询串，token 为空时也不会拼出 `/stream.mjpeg&t=...` 这种坏地址。
+    function withQuery(path, params) {
+      const u = new URL(path, location.origin)
+      if (token) u.searchParams.set('token', token)
+      if (params) for (const k of Object.keys(params)) u.searchParams.set(k, String(params[k]))
+      return u.pathname + u.search
+    }
+
+    let status = 'idle'
+    const seen = new Set()
+    function setStatus(kind, text) {
+      status = kind
+      statusEl.textContent = text
+      dot.className = 'dot ' + (kind === 'working' ? 'working' : kind === 'ready' ? 'on' : '')
+    }
+
+    function el(tag, cls, text) {
+      const node = document.createElement(tag)
+      if (cls) node.className = cls
+      if (text != null) node.textContent = text
+      return node
+    }
+
+    function addMeta(text) {
+      log.appendChild(el('div', 'meta', text))
+    }
+
+    function addBubble(kind, text) {
+      const row = el('div', 'row ' + kind)
+      row.appendChild(el('div', 'bubble', text))
+      log.appendChild(row)
+    }
+
+    let toolRow = null
+    function toolStart(name) {
+      removeTool()
+      toolRow = el('div', 'tool')
+      toolRow.appendChild(el('span', 'spin'))
+      toolRow.appendChild(el('span', '', '正在执行：' + (name || '…')))
+      log.appendChild(toolRow)
+    }
+    function removeTool() {
+      if (toolRow) { toolRow.remove(); toolRow = null }
+    }
+
+    function scroll() { log.scrollTop = log.scrollHeight }
+
+    function onFrame(frame) {
+      switch (frame.type) {
+        case 'user':
+          if (frame.id) { if (seen.has(frame.id)) break; seen.add(frame.id) }
+          addBubble('user', frame.text); scroll(); break
+        case 'assistant':
+          if (frame.id) { if (seen.has(frame.id)) break; seen.add(frame.id) }
+          if (frame.text) { removeTool(); addBubble('assistant', frame.text); scroll() }
+          break
+        case 'tool_start': toolStart(frame.name); scroll(); break
+        case 'tool_end': removeTool(); break
+        case 'turn_start': setStatus('working', '工作中…'); break
+        case 'turn_end': setStatus('ready', '空闲'); break
+        case 'ask': renderAsk(frame); scroll(); break
+        case 'ready': setStatus('ready', '空闲'); break
+        case 'error': addMeta('错误：' + frame.text); scroll(); break
+      }
+    }
+
+    // —— 授权卡片 ——
+    function renderAsk(frame) {
+      const card = el('div', 'ask')
+      card.dataset.qid = frame.qid
+      const answers = {}
+      const questions = frame.questions
+      const confirmed = new Set()
+
+      function maybeSubmit() {
+        for (const q of questions) if (!confirmed.has(q.id)) return
+        const payload = {}
+        for (const q of questions) payload[q.id] = answers[q.id] ?? []
+        fetch(withQuery('/answer'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ qid: frame.qid, answers: payload }),
+        }).then(r => r.json()).then(res => {
+          if (!res.ok) addMeta('授权提交失败，请在电脑上处理')
+          card.remove()
+        }).catch(() => { addMeta('授权提交失败，请在电脑上处理') })
+      }
+
+      for (const q of questions) {
+        const block = el('div')
+        block.appendChild(el('div', 'q', q.question))
+        if (q.detail) block.appendChild(el('div', 'd', q.detail))
+        const opts = el('div', 'opts')
+        const picked = new Set()
+        answers[q.id] = []
+        for (const opt of q.options) {
+          const b = el('button', '', opt.label)
+          if (opt.description) b.title = opt.description
+          b.onclick = () => {
+            if (q.multiSelect) {
+              if (picked.has(opt.label)) picked.delete(opt.label)
+              else picked.add(opt.label)
+              answers[q.id] = [...picked]
+              b.classList.toggle('pick', picked.has(opt.label))
+              if (picked.size === 0) { confirmed.delete(q.id); confirmBtn.remove() }
+              else if (!confirmed.has(q.id)) opts.appendChild(confirmBtn)
+            } else {
+              answers[q.id] = [opt.label]
+              confirmed.add(q.id)
+              ;[...opts.children].forEach(x => x.classList.remove('pick'))
+              b.classList.add('pick')
+              maybeSubmit()
+            }
+          }
+          opts.appendChild(b)
+        }
+        let confirmBtn = el('button', 'confirm', '确定')
+        if (q.multiSelect) {
+          confirmBtn.onclick = () => { confirmed.add(q.id); confirmBtn.remove(); maybeSubmit() }
+        }
+        block.appendChild(opts)
+        card.appendChild(block)
+      }
+      log.appendChild(card)
+    }
+
+    // —— 发送 ——
+    function send(text) {
+      const value = (text ?? input.value).trim()
+      if (!value) return
+      input.value = ''
+      autosize()
+      setStatus('working', '工作中…')
+      fetch(withQuery('/message'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: value }),
+      }).then(r => r.json()).then(res => {
+        if (!res.ok) addMeta('发送失败：' + (res.error || '未知错误'))
+      }).catch(e => addMeta('发送失败：' + e.message))
+    }
+
+    sendBtn.onclick = () => send()
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send() }
+    })
+
+    function autosize() {
+      input.style.height = 'auto'
+      input.style.height = Math.min(input.scrollHeight, 120) + 'px'
+    }
+    input.addEventListener('input', autosize)
+
+    // —— 语音输入 ——
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition
+    let recognition = null
+    if (SR) {
+      recognition = new SR()
+      recognition.lang = 'zh-CN'
+      recognition.interimResults = true
+      recognition.continuous = false
+      recognition.onresult = e => {
+        let finalText = ''
+        let interim = ''
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const t = e.results[i][0].transcript
+          if (e.results[i].isFinal) finalText += t
+          else interim += t
+        }
+        if (finalText) input.value = finalText
+        else input.value = interim
+        autosize()
+      }
+      recognition.onend = () => {
+        micBtn.classList.remove('rec')
+        if (input.value.trim()) send()
+      }
+      recognition.onerror = () => { micBtn.classList.remove('rec') }
+
+      micBtn.addEventListener('pointerdown', e => {
+        e.preventDefault()
+        input.value = ''
+        micBtn.classList.add('rec')
+        try { recognition.start() } catch { /* already started */ }
+      })
+      micBtn.addEventListener('pointerup', () => { try { recognition.stop() } catch { /* ignore */ } })
+      micBtn.addEventListener('pointercancel', () => { try { recognition.stop() } catch { /* ignore */ } })
+    } else {
+      micBtn.disabled = true
+      micBtn.title = '此浏览器不支持语音输入'
+      addMeta('提示：当前浏览器不支持语音输入，请打字发送')
+    }
+
+    // —— 屏幕直播 ——
+    const screenWrap = document.getElementById('screenWrap')
+    const screenImg = document.getElementById('screenImg')
+    const screenBtn = document.getElementById('screenBtn')
+    const screenRefresh = document.getElementById('screenRefresh')
+    const screenLive = document.getElementById('screenLive')
+    const screenPoll = document.getElementById('screenPoll')
+    const screenStatus = document.getElementById('screenStatus')
+    let pollTimer = null
+    let screenUrl = null
+    let screenMode = 'live'
+
+    function loadFrame() {
+      fetch(withQuery('/screen')).then(r => {
+        if (!r.ok) throw new Error(String(r.status))
+        return r.blob()
+      }).then(b => {
+        if (screenUrl) URL.revokeObjectURL(screenUrl)
+        screenUrl = URL.createObjectURL(b)
+        screenImg.src = screenUrl
+        screenStatus.textContent = '轮询 · ' + new Date().toLocaleTimeString()
+      }).catch(() => { screenStatus.textContent = '截屏失败' })
+    }
+    function clearPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null } }
+    function setMode(m) {
+      screenMode = m
+      clearPoll()
+      if (m === 'live') {
+        screenImg.src = withQuery('/stream.mjpeg')
+        screenStatus.textContent = '直播'
+      } else if (m === 'poll') {
+        if (screenUrl) { URL.revokeObjectURL(screenUrl); screenUrl = null }
+        screenImg.removeAttribute('src')
+        loadFrame()
+        pollTimer = setInterval(loadFrame, 1500)
+      }
+      screenLive.classList.toggle('active', m === 'live')
+      screenPoll.classList.toggle('active', m === 'poll')
+    }
+
+    screenBtn.onclick = () => {
+      const show = screenWrap.classList.toggle('show')
+      screenBtn.classList.toggle('active', show)
+      if (show) setMode(screenMode)
+      else { clearPoll(); screenImg.removeAttribute('src') }
+    }
+    screenRefresh.onclick = () => {
+      if (screenMode === 'live') screenImg.src = withQuery('/stream.mjpeg', { t: Date.now() })
+      else loadFrame()
+    }
+    screenLive.onclick = () => setMode('live')
+    screenPoll.onclick = () => setMode('poll')
+    screenImg.onerror = () => { if (screenMode === 'live') screenStatus.textContent = '直播失败，切「轮询」' }
+
+    // —— 连接 SSE ——
+    function connect() {
+      const es = new EventSource(withQuery('/stream'))
+      es.onopen = () => setStatus('ready', '空闲')
+      es.onmessage = e => {
+        try { onFrame(JSON.parse(e.data)) } catch { /* ignore */ }
+      }
+      es.onerror = () => setStatus('idle', '连接中…')
+    }
+    connect()
+  </script>
+</body>
+</html>

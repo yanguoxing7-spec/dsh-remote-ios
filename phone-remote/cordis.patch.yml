@@ -1,0 +1,5 @@
+# 手机遥控：把手机聊天框接到 DSH，用一句话驱动这台电脑的鼠标键盘。
+- insert:
+    - id: phone-remote
+      name: '@local/dsh-phone-remote'
+      config: {}

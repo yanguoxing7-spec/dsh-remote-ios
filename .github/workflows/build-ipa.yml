@@ -1,0 +1,102 @@
+name: Build DSH Remote iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'phone-remote-ios/**'
+      - 'phone-remote/**'
+      - '.github/workflows/build-ipa.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  test-input-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Unit test bridge input validation
+        run: node --test phone-remote/tests/input.test.mjs
+
+  build-unsigned-ipa:
+    needs: test-input-validation
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode project
+        run: |
+          xcodebuild -version
+          xcodebuild -project phone-remote-ios/DshRemote.xcodeproj -list
+
+      - name: Build unsigned iPhoneOS app
+        run: |
+          set -o pipefail
+          rm -rf build
+          xcodebuild \
+            -project phone-remote-ios/DshRemote.xcodeproj \
+            -target DshRemote \
+            -configuration Release \
+            -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            CONFIGURATION_BUILD_DIR="$PWD/build/Release-iphoneos" \
+            build 2>&1 | tee build.log
+
+      - name: Package and inspect IPA
+        run: |
+          set -euo pipefail
+          test -d build/Release-iphoneos/DshRemote.app
+          rm -rf Payload DshRemote-unsigned.ipa
+          mkdir -p Payload
+          cp -R build/Release-iphoneos/DshRemote.app Payload/
+          zip -qry DshRemote-unsigned.ipa Payload
+          shasum -a 256 DshRemote-unsigned.ipa | tee DshRemote-unsigned.ipa.sha256
+          echo '--- binary architectures ---'
+          file build/Release-iphoneos/DshRemote.app/DshRemote
+          echo '--- bundle metadata ---'
+          plutil -p build/Release-iphoneos/DshRemote.app/Info.plist
+          echo '--- IPA entries ---'
+          unzip -l DshRemote-unsigned.ipa
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DshRemote-unsigned-${{ github.run_number }}
+          path: |
+            DshRemote-unsigned.ipa
+            DshRemote-unsigned.ipa.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log-${{ github.run_number }}
+          path: build.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Publish IPA in latest pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          NOTES='Unsigned iPhoneOS (arm64) IPA for DSH Remote. Re-sign with your own Apple ID before installing. Source: this repository.'
+          if gh release view dsh-ios-latest >/dev/null 2>&1; then
+            gh release upload dsh-ios-latest DshRemote-unsigned.ipa DshRemote-unsigned.ipa.sha256 --clobber
+          else
+            gh release create dsh-ios-latest DshRemote-unsigned.ipa DshRemote-unsigned.ipa.sha256 \
+              --title 'DSH Remote iOS · latest unsigned IPA' \
+              --notes "$NOTES" \
+              --prerelease
+          fi

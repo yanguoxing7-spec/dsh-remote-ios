@@ -1,0 +1,7 @@
+.DS_Store
+build/
+DerivedData/
+Payload/
+*.ipa
+*.sha256
+phone-remote-uploads/
