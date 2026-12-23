@@ -1,4 +1,4 @@
-name: Build DSH Remote iOS IPA
+﻿name: Build DSH Remote iOS IPA
 
 on:
   workflow_dispatch:
@@ -25,7 +25,7 @@ jobs:
 
   build-unsigned-ipa:
     needs: test-input-validation
-    runs-on: macos-26
+    runs-on: macos-26-xlarge
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
