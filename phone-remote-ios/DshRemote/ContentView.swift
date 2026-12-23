@@ -169,7 +169,6 @@ struct ChatView: View {
                 if let req = vm.approvals.first {
                     ApprovalSheet(req: req, vm: vm)
                         .presentationDetents([.medium, .large])
-                        .presentationBackground(.ultraThinMaterial)
                 }
             }
         }
@@ -286,7 +285,8 @@ struct ChatView: View {
     }
 
     private func handlePicked(_ results: [PHPickerResult]) {
-        guard let item = results.first, let provider = item.itemProvider else { return }
+        guard let item = results.first else { return }
+        let provider = item.itemProvider
         if provider.hasItemConformingToTypeIdentifier(UTType.movie.identifier) {
             loadVideo(provider)
         } else if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
