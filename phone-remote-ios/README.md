@@ -13,3 +13,5 @@
 
 编译：仓库已有 GitHub Actions workflow（.github/workflows/build-ipa.yml），push 到 main 且改动在 phone-remote-ios/** 时自动编译未签名 IPA 并发布到 Release `dsh-ios-latest`。SideStore/AltStore 自签安装，免费签名 7 天续签。
 Bundle ID: cn.qinxiu365.dshnative
+
+构建触发记录：2026-12-24 原生版首次编译排队被取消，重新触发。
