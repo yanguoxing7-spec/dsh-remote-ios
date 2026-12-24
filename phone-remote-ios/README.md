@@ -1,29 +1,15 @@
-# DSH 手机遥控 · iOS 原生版
+# DSH iOS（原生版）
 
-SwiftUI 原生实现，无 WebView。功能对齐 `phone-remote` 插件接口：
+2026-12-24 起，本目录的 `DshRemote` 工程是**原生 SwiftUI 客户端**，替代之前的 WKWebView 套壳版（旧套壳源码文件 App.swift / ContentView.swift / Network.swift / Speech.swift / ViewModel.swift 仍保留在本目录，未被新工程引用）。
 
-- 服务器地址 + 端口 + 令牌（存 Keychain，下次打开自动连）
-- 聊天：`POST /message` 发送，SSE `/stream` 收回复（按 id 去重）
-- 授权批准卡片：`POST /answer`
-- 屏幕直播：`/stream.mjpeg`（MJPEG 解析成 UIImage），失败自动切 `/screen` 轮询
-- 语音输入：系统 `SFSpeechRecognizer`（zh-CN）
-- 连接状态：未连接 / 连接中 / 已连接 / 断线自动重连
+- 会话列表 / 聊天 / 模型选择 / 新建 / 改名 / 归档 / 设置，全部原生控件，主界面零 WKWebView
+- 本地缓存会话与最近消息，打开先出缓存再后台刷新；流式输出逐字显示
+- 工具调用与结果可展开，思考过程可折叠；断线自动重连
+- 会话被电脑端占用时提示并可只读查看
+- 密码存 iOS 钥匙串，首次填一次；入口地址可在设置里改
+- 有正式图标（icon-1024.png.b64，构建时由工程脚本阶段解码进 Assets.xcassets）与启动屏
 
-## 编译运行
+数据走云电脑 DSH 后端同一套接口（与 DSH Web 相同）：`POST /api/<endpoint>` RPC + `WS /api/remote.mux` 的 `session/follow` 流。历史、模型、插件、MCP 都在云电脑侧，手机与电脑共用同一份数据；插件和工具在云电脑上执行，App 只显示过程与结果。
 
-1. macOS 上打开 `DshRemote.xcodeproj`
-2. Signing & Capabilities 勾选 Automatically manage signing，选一个 Team（免费 Apple ID 也行，7 天有效）
-3. 把 `com.example.dshremote` 改成唯一 Bundle ID
-4. 连 iPhone，点 ▶ 运行
-
-## 打 IPA
-
-- 本地签名：Xcode → Product → Archive → Distribute App
-- 未签名 IPA（SideStore 用）：仓库根目录的 `.github/workflows/build-ios.yml`，
-  macOS runner 上 `xcodebuild` + `CODE_SIGNING_ALLOWED=NO`，产出 `DshRemote-unsigned.ipa`
-  作为 artifact 下载。
-
-## 权限说明
-
-Info.plist 已声明：局域网 HTTP（ATS 例外）、本地网络、麦克风、语音识别。首次使用
-语音时会弹授权，允许即可。
+编译：仓库已有 GitHub Actions workflow（.github/workflows/build-ipa.yml），push 到 main 且改动在 phone-remote-ios/** 时自动编译未签名 IPA 并发布到 Release `dsh-ios-latest`。SideStore/AltStore 自签安装，免费签名 7 天续签。
+Bundle ID: cn.qinxiu365.dshnative
