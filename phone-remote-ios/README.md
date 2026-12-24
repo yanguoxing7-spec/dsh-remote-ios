@@ -18,3 +18,4 @@ Bundle ID: cn.qinxiu365.dshnative
 构建触发记录：第二轮排队亦被取消，第三轮重新触发。
 构建触发记录：第三轮排队亦被取消（GitHub macOS runner 容量短缺），第四轮重新触发。
 构建触发记录：第5轮并发触发（多 run 同时排队提高拿到 macOS runner 概率）。
+构建触发记录：第6轮并发触发（多 run 同时排队提高拿到 macOS runner 概率）。
