@@ -23,3 +23,5 @@ Bundle ID: cn.qinxiu365.dshnative
 修复编译错误：可选绑定误用、AppStorage 改 Published+UserDefaults。
 并发触发 1
 并发触发 2
+并发触发 3
+修复 AppIcon 资源目录格式（universal/ios 单尺寸），并发触发 1
