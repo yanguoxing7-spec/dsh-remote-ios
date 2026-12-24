@@ -11,9 +11,15 @@ final class Store: ObservableObject {
     @Published var listError: String?
     @Published var loggedIn = false
 
-    @AppStorage("baseURL") var baseURL = "https://dshweb.38-55-152-112.sslip.io"
-    @AppStorage("username") var username = "yan"
-    @AppStorage("defaultPreset") var defaultPreset = "standard"
+    @Published var baseURL = UserDefaults.standard.string(forKey: "baseURL") ?? "https://dshweb.38-55-152-112.sslip.io" {
+        didSet { UserDefaults.standard.set(baseURL, forKey: "baseURL") }
+    }
+    @Published var username = UserDefaults.standard.string(forKey: "username") ?? "yan" {
+        didSet { UserDefaults.standard.set(username, forKey: "username") }
+    }
+    @Published var defaultPreset = UserDefaults.standard.string(forKey: "defaultPreset") ?? "standard" {
+        didSet { UserDefaults.standard.set(defaultPreset, forKey: "defaultPreset") }
+    }
     var password: String {
         get { Keychain.load(key: "dsh-password") ?? "" }
         set { Keychain.save(newValue, key: "dsh-password") }

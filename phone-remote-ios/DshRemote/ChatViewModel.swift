@@ -204,7 +204,8 @@ final class ChatViewModel: ObservableObject {
             case "turn/end":
                 isRunning = false
                 streamingText = ""
-                if let reason = ev["data"]["reason"], reason["kind"].str == "error" {
+                let reason = ev["data"]["reason"]
+                if reason["kind"].str == "error" {
                     let msg = reason["error"]["message"].str ?? "这一轮出错了"
                     appendUnique(ChatItem(id: "err-\(Int(seq))", kind: .error, text: Self.humanError(msg), seq: seq))
                 }
