@@ -26,3 +26,4 @@ Bundle ID: cn.qinxiu365.dshnative
 并发触发 3
 修复 AppIcon 资源目录格式（universal/ios 单尺寸），并发触发 1
 修复 AppIcon 资源目录格式（universal/ios 单尺寸），并发触发 2
+修复 AppIcon 资源目录格式（universal/ios 单尺寸），并发触发 3
