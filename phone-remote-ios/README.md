@@ -22,3 +22,4 @@ Bundle ID: cn.qinxiu365.dshnative
 构建触发记录：第7轮并发触发（多 run 同时排队提高拿到 macOS runner 概率）。
 修复编译错误：可选绑定误用、AppStorage 改 Published+UserDefaults。
 并发触发 1
+并发触发 2
